@@ -6,7 +6,7 @@
 
 ## What it is
 
-`agent-bridge` is an agent skill for handoffs. The agent records what it did as an eight-section Checkpoint (the format MiniMax Code uses for context compaction), lists the project files and folders that belong with it, and a bundled Python script turns that record into one zip: a `HANDOFF.md` that records what was done and where things stand, and the project files to work on.
+`agent-bridge` is an agent skill for handoffs. The agent records what it did as an eight-section Checkpoint, lists the project files and folders that belong with it, and a bundled Python script turns that record into one zip: a `HANDOFF.md` that records what was done and where things stand, and the project files to work on.
 
 It exists for the moment a session ends and the work does not: a colleague, a client or another agent has to continue without the conversation.
 
@@ -119,9 +119,7 @@ agent-bridge/
     └── handoff.schema.json
 ```
 
-## Credits
 
-The eight-section Checkpoint follows the context-compaction checkpoint protocol of [MiniMax Code](https://github.com/MiniMax-AI/minimax-code) (MIT). The manifest, the packaging script and the skill instructions are this project's own.
 
 ## License
 

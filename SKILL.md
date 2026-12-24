@@ -1,7 +1,7 @@
 ---
 name: agent-bridge
 description: |
-  Package an agent's work into a handoff zip for another agent or person to pick up: the agent writes one JSON manifest (an eight-section Checkpoint in MiniMax Code's format, plus project file and folder paths), a bundled Python script builds the zip (HANDOFF.md + project files), and the agent delivers it. Use when the user says "hand off", "make a handoff package", "package this up for someone else", "交接", "打个交接包", "打包交给同事 / 下一个 agent 继续", when a session ends with work someone else must continue, or for a portable snapshot of a project together with its context. Do not use for plain archiving (zip or tar the files directly), when a git commit, branch or PR is the handoff, or when the same session continues and only context compaction or memory is needed.
+  Package an agent's work into a handoff zip that another agent can pick up: one self-contained package with a handoff document and the project files, so the work continues without this conversation. Use when the user says "hand off", "make a handoff package", "package this up for someone else", "交接", "打个交接包", "打包交给同事 / 下一个 agent 继续", when a session ends with work someone else must continue, or for a portable snapshot of a project together with its context. Do not use for plain archiving (zip or tar the files directly), when a git commit, branch or PR is the handoff, or when the same session continues and only context compaction or memory is needed.
 ---
 
 # Agent Bridge

@@ -6,7 +6,7 @@
 
 ## 这是什么
 
-`agent-bridge` 是一个用于交接的智能体 skill。智能体先按 8 段式 Checkpoint（MiniMax Code 用于上下文压缩的格式）记录自己做了什么，并列出要一起带走的项目文件和文件夹；skill 自带的 Python 脚本把这份记录做成一个 zip：一份记录做了什么、现在到哪一步的 `HANDOFF.md`，加上要继续做的项目文件。
+`agent-bridge` 是一个用于交接的智能体 skill。智能体先按 8 段式 Checkpoint 记录自己做了什么，并列出要一起带走的项目文件和文件夹；skill 自带的 Python 脚本把这份记录做成一个 zip：一份记录做了什么、现在到哪一步的 `HANDOFF.md`，加上要继续做的项目文件。
 
 它面向的是"会话结束了，工作还没结束"的时刻：同事、客户或下一个智能体要在没有对话记录的情况下接着做。
 
@@ -119,9 +119,7 @@ agent-bridge/
     └── handoff.schema.json
 ```
 
-## 来源
 
-8 段式 Checkpoint 沿用 [MiniMax Code](https://github.com/MiniMax-AI/minimax-code)（MIT）的上下文压缩 checkpoint 协议。清单格式、打包脚本和 skill 说明是本项目自己的。
 
 ## 许可
 

@@ -4,8 +4,8 @@
     python3 build_handoff.py MANIFEST [--out ZIP] [--dry-run]
 
 The manifest is one JSON object written by the agent: an eight-section
-checkpoint (the MiniMax Code Checkpoint format) plus the project files and
-folders that belong in the package. This script turns it into one zip:
+checkpoint plus the project files and folders that belong in the package.
+This script turns it into one zip:
 
     <name>/HANDOFF.md     the eight sections, then what the package contains
     <name>/handoff.json   the manifest as the agent wrote it
