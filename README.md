@@ -8,7 +8,20 @@
 
 `agent-bridge` is an agent skill for handoffs. The agent records what it did as an eight-section Checkpoint, lists the project files and folders that belong with it, and a bundled Python script turns that record into one zip: a `HANDOFF.md` that records what was done and where things stand, and the project files to work on.
 
-It exists for the moment a session ends and the work does not: a colleague, a client or another agent has to continue without the conversation.
+It exists for the moment a session ends and the work does not: another agent has to continue without the conversation.
+
+## Why a skill
+
+Agent apps have their own answers to this, and inside one app they can be smoother than any file: context moves between agents on its own.
+
+- **TRAE Agent Team** (launched December 2026) is a multi-agent mode in which a team assistant holding the full context coordinates product, design, development and test agents; they work on subtasks in parallel and stay in sync through messages and task lists. ([docs](https://docs.trae.cn/ide_agent-team), [launch post](https://forum.trae.cn/t/topic/612674))
+- **DeepSeek Super-agent** (published by the DeepSeek Harness team on 31 October 2026) is an architecture exploration with an open-source research prototype: a persistent Router dispatches tasks to Workers that each keep their own context, so session management and context sync move from the person to the system. ([prototype](https://github.com/deepseek-ai/dsh-superagent-prototype), [report](https://3w.huanqiu.com/a/c36dc8/4TqWPXmdLEt))
+
+Two limits come with them. How well it works differs from product to product. And each one coordinates agents inside its own app: two different agent apps share no session, no context and no task list, so between them a handoff has nothing to travel on.
+
+Skills are the extension mechanism that has spread across agent platforms: a folder with a `SKILL.md` that the agent loads when the task calls for it, now an open standard under the Agentic AI Foundation and integrated by more than 70 agent platforms. ([Anthropic, October 2026](https://www.anthropic.com/news/donating-agent-skills-to-the-agentic-ai-foundation), [specification](https://agentskills.io/specification))
+
+A handoff built as a skill therefore travels with the agents: the same package, the same script and the same document whichever apps sit on the two sides. That is why agent-bridge is a skill.
 
 ## How it works
 

@@ -8,7 +8,20 @@
 
 `agent-bridge` 是一个用于交接的智能体 skill。智能体先按 8 段式 Checkpoint 记录自己做了什么，并列出要一起带走的项目文件和文件夹；skill 自带的 Python 脚本把这份记录做成一个 zip：一份记录做了什么、现在到哪一步的 `HANDOFF.md`，加上要继续做的项目文件。
 
-它面向的是"会话结束了，工作还没结束"的时刻：同事、客户或下一个智能体要在没有对话记录的情况下接着做。
+它面向的是"会话结束了，工作还没结束"的时刻：下一个智能体要在没有对话记录的情况下接着做。
+
+## 为什么是 skill
+
+各家 agent 应用都有自己的解法。在自家应用里，交接可以比任何文件都顺：上下文自己在智能体之间流转。
+
+- **TRAE Agent Team**（2026 年 12 月上线）：多智能体协作模式。拥有全量上下文的团队助理统一协调产品、设计、研发、测试等智能体，它们并行处理子任务，通过消息传递和任务列表同步进度。（[官方文档](https://docs.trae.cn/ide_agent-team)、[上线公告](https://forum.trae.cn/t/topic/612674)）
+- **DeepSeek Super-agent**（DeepSeek Harness 团队 2026 年 10 月 31 日公开）：一套架构探索和开源研究原型。常驻的 Router 负责分派任务，Worker 各自维护独立上下文并行执行，会话管理和上下文同步由系统接管。（[原型仓库](https://github.com/deepseek-ai/dsh-superagent-prototype)、[报道](https://3w.huanqiu.com/a/c36dc8/4TqWPXmdLEt)）
+
+但有两点绕不开：做得好不好，各家不一样；而且它们协调的都是自家应用里的智能体。两个不同的 agent 应用之间没有共同的会话、上下文和任务列表，交接没有东西可以承载。
+
+skill 是已经渗透到各家智能体里的扩展方式：一个带 `SKILL.md` 的文件夹，任务需要时智能体自己加载。它是开放标准，现在由 Agentic AI Foundation 维护，已有 70 多个智能体平台接入。（[Anthropic，2026 年 10 月](https://www.anthropic.com/news/donating-agent-skills-to-the-agentic-ai-foundation)、[规范](https://agentskills.io/specification)）
+
+所以把交接做成 skill，它就能跟着智能体走：两边是什么应用，包、脚本、文档都是同一套。agent-bridge 做成 skill，就是这个原因。
 
 ## 工作流程
 
