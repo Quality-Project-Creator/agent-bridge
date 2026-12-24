@@ -35,20 +35,19 @@ One zip that lets someone without this conversation continue the work: `HANDOFF.
    - The script prints one JSON object. Read `skipped`, `excluded` and `warnings` before continuing: a package that quietly lost a file is worse than one that stops.
 
 4. Resolve what the result shows.
-   - Skipped for size: raise `--max-file-mb` / `--max-total-mb` when the files matter; otherwise tell the user they are not in the package.
+   - Skipped for size: raise `--max-file-mb` / `--max-total-mb` when the files matter; otherwise leave them out, and `HANDOFF.md` records them under Not Included.
    - Skipped as secret-looking: leave them out unless the user asked for them, because handoff packages get forwarded.
    - Excluded by a default pattern (`node_modules`, `.git`, `__pycache__`, ...) but needed: set `"exclude": []` on that entry.
    - Exit code 2 means the manifest is wrong (missing path, unknown key, bad type). Fix the JSON as the message says and rerun.
 
-5. Deliver the zip as a file and keep the message short.
-   - Say what the package is, then what limits it: files left out, work not verified, decisions waiting on the user.
-   - Do not write instructions for the receiver. An agent that opens the package works out its structure by itself, so there is no "unzip and read X first" and no paste-ready prompt for the next session.
+5. Deliver the zip as a file with a one-line message naming the package.
+   - The package documents itself: the receiver finds its structure, what was left out and what is unverified inside `HANDOFF.md`. So the message has no instructions for the receiver (no "unzip and read X first", no paste-ready prompt for the next session) and no caveats about the contents.
    - Leave out how it was made (manifest, script, zip layout, section list, validation) unless the user asks about the process.
 
 ## Output contract
 
 - One zip at a stable, user-openable path (not a temp folder), containing `<name>/HANDOFF.md`, `<name>/handoff.json` and `<name>/project/...`.
-- One short delivery message with the zip attached: what the package is, what limits it, nothing else.
+- One delivery message with the zip attached: a single line naming the package, nothing else.
 
 ## Failure handling
 
@@ -59,10 +58,8 @@ One zip that lets someone without this conversation continue the work: `HANDOFF.
 
 Delivery message after a refactor session (write it in the user's language):
 
-> Handoff package is ready: refactor-handoff.zip. I left `.env` out because it holds a key, and the Windows build is unverified.
+> Handoff package is ready: refactor-handoff.zip.
 
-Not this, because the user asked for neither the build steps nor instructions for the receiver:
+Not this, because the user asked for none of it:
 
-> I wrote handoff.json with the eight-section checkpoint, ran build_handoff.py, verified the zip...
->
-> Give the next agent this: "unzip refactor-handoff.zip, read HANDOFF.md first, then continue."
+> I wrote handoff.json with the eight-section checkpoint, ran build_handoff.py, verified the zip. I left `.env` out because it holds a key. Give the next agent this: "unzip refactor-handoff.zip, read HANDOFF.md first, then continue."

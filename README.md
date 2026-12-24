@@ -14,7 +14,7 @@ It exists for the moment a session ends and the work does not: a colleague, a cl
 
 1. **Record.** The agent writes one JSON manifest: `checkpoint` (Goal; Constraints & Preferences; Completed Work; Current State; Blockers; Key Decisions; Pending User Asks; Critical Context & Relevant Files) and `files` (paths, each with an optional note).
 2. **Build.** `scripts/build_handoff.py` validates the manifest and writes the zip. It prints a JSON summary of what went in and what did not.
-3. **Deliver.** The agent sends the zip with a short message: what the package is and what limits it. The message carries no instructions for the receiver, since an agent that opens the package works out its structure by itself, and no build steps unless asked.
+3. **Deliver.** The agent sends the zip with a one-line message naming the package. Everything else stays out of the message: no instructions for the receiver, no caveats about the contents (the package documents itself), and no build steps unless asked.
 
 ## What a package looks like
 

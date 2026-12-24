@@ -14,7 +14,7 @@
 
 1. **记录**：智能体写一份 JSON 清单：`checkpoint`（Goal；Constraints & Preferences；Completed Work；Current State；Blockers；Key Decisions；Pending User Asks；Critical Context & Relevant Files）和 `files`（路径，可带说明）。
 2. **打包**：`scripts/build_handoff.py` 校验清单并生成 zip，同时输出一份 JSON 摘要，说明哪些进了包、哪些没进。
-3. **交付**：智能体把 zip 发给用户，附一句简短说明：这是什么包、有什么没包含或没验证。不写给接收方的使用说明（agent 打开包会自己看懂结构），除非用户问起，也不提制作过程。
+3. **交付**：智能体把 zip 发给用户，只附一句：包名。说明里不写别的：不写给接收方的使用说明，不写包里缺了什么或什么没验证（包自己会说明），除非用户问起，也不提制作过程。
 
 ## 交接包长什么样
 
