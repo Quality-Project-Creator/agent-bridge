@@ -1,0 +1,48 @@
+{
+  "title": "Checkout retry fix — handoff",
+  "agent": "Mavis",
+  "created_at": "2026-12-23T18:40:00+08:00",
+  "project_root": "/workspace/shop-api",
+  "checkpoint": {
+    "goal": "Stop duplicate charges when the payment gateway times out: a retry must reuse the same idempotency key.",
+    "constraints_and_preferences": [
+      "Python 3.11, FastAPI, SQLAlchemy 2.x; no new dependencies.",
+      "Do not change the response shape of POST /checkout.",
+      "Tests must run without network access."
+    ],
+    "completed_work": [
+      "Reproduced the double charge in tests/test_retry.py::test_timeout_retry_reuses_key (fails before the fix, passes after).",
+      "Fixed src/shop/payments.py: charge_with_retry() now passes the stored idempotency key instead of generating a new one.",
+      "Full suite green: `pytest -q` → 142 passed, 0 failed."
+    ],
+    "current_state": "Branch fix/checkout-retry, commit a41c9e2, working tree clean. The fix is tested locally; nothing is deployed.",
+    "blockers": "A staging deploy needs the PAYMENTS_KEY secret, which only the user can grant.",
+    "key_decisions": [
+      "Kept the retry inside the existing gateway client instead of adding a queue: the gateway supports idempotency keys, so a queue would add failure modes for no gain.",
+      "The user dropped the earlier idea of switching payment providers (2026-12-22); do not revisit it."
+    ],
+    "pending_user_asks": [
+      "Confirm whether to deploy the fix to staging.",
+      "Decide whether the retry limit stays at 3 or moves to 5."
+    ],
+    "critical_context_and_relevant_files": "Files that matter:\n- `src/shop/payments.py` — `charge_with_retry()`\n- `tests/test_retry.py` — regression test for the double charge\n- `docs/payments.md` — gateway behavior; the retry section still describes the old behavior\n\nCommands that worked:\n```bash\ncd /workspace/shop-api && pytest -q tests/test_retry.py\n```\n\nTried and failed: mocking httpx at the transport layer did not reproduce the timeout; a short sleep in the local fake gateway did."
+  },
+  "files": [
+    {
+      "path": "src/shop/payments.py",
+      "note": "the fix"
+    },
+    {
+      "path": "tests/test_retry.py",
+      "note": "regression test for the double charge"
+    },
+    {
+      "path": "docs/payments.md",
+      "note": "gateway behavior; retry section needs an update"
+    },
+    {
+      "path": "README.md"
+    }
+  ],
+  "output": "../handoff/checkout-retry-handoff.zip"
+}

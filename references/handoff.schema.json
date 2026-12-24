@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Agent Bridge handoff manifest",
+  "description": "What the agent did (eight Checkpoint sections) plus the project files and folders to package with it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "checkpoint",
+    "files"
+  ],
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Document title. Also used in the default zip name."
+    },
+    "agent": {
+      "type": "string",
+      "description": "Name of the agent that did the work."
+    },
+    "created_at": {
+      "type": "string",
+      "description": "When the handoff was written, ISO 8601."
+    },
+    "project_root": {
+      "type": "string",
+      "description": "Base for relative paths in files. Default: the manifest's folder."
+    },
+    "checkpoint": {
+      "type": "object",
+      "description": "The eight Checkpoint sections. A missing section is written as (none) and reported as a warning.",
+      "additionalProperties": false,
+      "properties": {
+        "goal": {
+          "$ref": "#/$defs/section"
+        },
+        "constraints_and_preferences": {
+          "$ref": "#/$defs/section"
+        },
+        "completed_work": {
+          "$ref": "#/$defs/section"
+        },
+        "current_state": {
+          "$ref": "#/$defs/section"
+        },
+        "blockers": {
+          "$ref": "#/$defs/section"
+        },
+        "key_decisions": {
+          "$ref": "#/$defs/section"
+        },
+        "pending_user_asks": {
+          "$ref": "#/$defs/section"
+        },
+        "critical_context_and_relevant_files": {
+          "$ref": "#/$defs/section"
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "description": "Project files and folders to package. May be empty.",
+      "items": {
+        "oneOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "note": {
+                "type": "string",
+                "description": "Why this belongs in the package."
+              },
+              "exclude": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Glob patterns to skip inside this folder. Replaces the default exclusions; [] packages everything."
+              }
+            }
+          }
+        ]
+      }
+    },
+    "exclude": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Glob patterns skipped inside every listed folder. Replaces the default exclusions."
+    },
+    "output": {
+      "type": "string",
+      "description": "Zip path. Relative paths resolve against the manifest's folder. Overridden by --out."
+    },
+    "max_file_mb": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Skip files larger than this. Default 50."
+    },
+    "max_total_mb": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Stop adding files at this total. Default 200."
+    },
+    "include_secrets": {
+      "type": "boolean",
+      "description": "Package files whose names look like secrets (.env, *.pem, ...). Default false."
+    }
+  },
+  "$defs": {
+    "section": {
+      "oneOf": [
+        {
+          "type": "string",
+          "description": "Markdown text."
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Rendered as a bullet list."
+        }
+      ]
+    }
+  }
+}
