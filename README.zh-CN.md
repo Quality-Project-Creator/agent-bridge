@@ -6,7 +6,7 @@
 
 ## 这是什么
 
-`agent-bridge` 是一个用于交接的智能体 skill。智能体先按 8 段式 Checkpoint（MiniMax Code 用于上下文压缩的格式）记录自己做了什么，并列出要一起带走的项目文件和文件夹；skill 自带的 Python 脚本把这份记录做成一个 zip：一份先读的 `HANDOFF.md`，加上要继续做的项目文件。
+`agent-bridge` 是一个用于交接的智能体 skill。智能体先按 8 段式 Checkpoint（MiniMax Code 用于上下文压缩的格式）记录自己做了什么，并列出要一起带走的项目文件和文件夹；skill 自带的 Python 脚本把这份记录做成一个 zip：一份记录做了什么、现在到哪一步的 `HANDOFF.md`，加上要继续做的项目文件。
 
 它面向的是"会话结束了，工作还没结束"的时刻：同事、客户或下一个智能体要在没有对话记录的情况下接着做。
 
@@ -14,7 +14,7 @@
 
 1. **记录**：智能体写一份 JSON 清单：`checkpoint`（Goal；Constraints & Preferences；Completed Work；Current State；Blockers；Key Decisions；Pending User Asks；Critical Context & Relevant Files）和 `files`（路径，可带说明）。
 2. **打包**：`scripts/build_handoff.py` 校验清单并生成 zip，同时输出一份 JSON 摘要，说明哪些进了包、哪些没进。
-3. **交付**：智能体把 zip 发给用户，并告诉对方从哪里开始读。除非用户问起，否则交付说明里不提制作过程。
+3. **交付**：智能体把 zip 发给用户，附一句简短说明：这是什么包、有什么没包含或没验证。不写给接收方的使用说明（agent 打开包会自己看懂结构），除非用户问起，也不提制作过程。
 
 ## 交接包长什么样
 

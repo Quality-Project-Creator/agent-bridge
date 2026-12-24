@@ -40,15 +40,15 @@ One zip that lets someone without this conversation continue the work: `HANDOFF.
    - Excluded by a default pattern (`node_modules`, `.git`, `__pycache__`, ...) but needed: set `"exclude": []` on that entry.
    - Exit code 2 means the manifest is wrong (missing path, unknown key, bad type). Fix the JSON as the message says and rerun.
 
-5. Deliver the zip as a file and keep the message to what the receiver needs.
-   - Say what the package is and that reading starts at `HANDOFF.md`.
-   - Mention what limits the package: files left out, work not verified, decisions waiting on the user.
+5. Deliver the zip as a file and keep the message short.
+   - Say what the package is, then what limits it: files left out, work not verified, decisions waiting on the user.
+   - Do not write instructions for the receiver. An agent that opens the package works out its structure by itself, so there is no "unzip and read X first" and no paste-ready prompt for the next session.
    - Leave out how it was made (manifest, script, zip layout, section list, validation) unless the user asks about the process.
 
 ## Output contract
 
 - One zip at a stable, user-openable path (not a temp folder), containing `<name>/HANDOFF.md`, `<name>/handoff.json` and `<name>/project/...`.
-- One short delivery message with the zip attached.
+- One short delivery message with the zip attached: what the package is, what limits it, nothing else.
 
 ## Failure handling
 
@@ -59,8 +59,10 @@ One zip that lets someone without this conversation continue the work: `HANDOFF.
 
 Delivery message after a refactor session (write it in the user's language):
 
-> Handoff package is ready: refactor-handoff.zip. Start with HANDOFF.md after unzipping: it has what changed, where things stand and the two decisions waiting on you; the project files are under project/. I left `.env` out.
+> Handoff package is ready: refactor-handoff.zip. I left `.env` out because it holds a key, and the Windows build is unverified.
 
-Not this, because the user did not ask how it was made:
+Not this, because the user asked for neither the build steps nor instructions for the receiver:
 
 > I wrote handoff.json with the eight-section checkpoint, ran build_handoff.py, verified the zip...
+>
+> Give the next agent this: "unzip refactor-handoff.zip, read HANDOFF.md first, then continue."
