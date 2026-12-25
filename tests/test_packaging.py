@@ -79,11 +79,12 @@ def make_project(root, outside, symlinks):
     outside.mkdir()
     (outside / "note.txt").write_text("outside\n", encoding="utf-8")
     if symlinks:
-        os.symlink("src/main.py", root / "link.py")
+        # os.path.join: a relative target written with "/" is not a usable link target on Windows.
+        os.symlink(os.path.join("src", "main.py"), root / "link.py")
         os.symlink(str(outside / "note.txt"), root / "outside.py")
         os.symlink("docs", root / "docslink")
         os.symlink("missing.txt", root / "broken.py")
-        os.symlink("../README.md", root / "sub" / "up.md")
+        os.symlink(os.path.join("..", "README.md"), root / "sub" / "up.md")
 
 
 def manifest(files, root=None):
@@ -210,17 +211,17 @@ class PackagingTests(unittest.TestCase):
         counts = {item["source"]: item["files"] for item in summary["entries"]}
         self.assertEqual(counts["src"], 2)
         self.assertEqual(counts["docs"], 1)
-        self.assertEqual(counts["sub"], 2 if self.symlinks else 1)
+        self.assertEqual(counts["sub"], 2 if self.symlinks else 1, reasons)
         self.assertEqual(summary["files"], 10 if self.symlinks else 8)
         self.assertEqual(summary["zip"], str(out))
         self.assertEqual(by_name["demo/project/assets/logo.png"].compress_type, zipfile.ZIP_STORED)
         self.assertEqual(by_name["demo/project/src/main.py"].compress_type, zipfile.ZIP_DEFLATED)
         if self.symlinks:
             for name in ("demo/project/link.py", "demo/project/sub/up.md"):
-                self.assertIn(name, names)
+                self.assertIn(name, names, reasons)
             for name in ("demo/project/outside.py", "demo/project/broken.py"):
-                self.assertNotIn(name, names)
-            self.assertFalse(any("docslink" in n for n in names))
+                self.assertNotIn(name, names, reasons)
+            self.assertFalse(any("docslink" in n for n in names), reasons)
             self.assertIn("outside", reasons.get("outside.py", ""))
             self.assertIn("broken symlink", reasons.get("broken.py", ""))
             self.assertIn("symlinked folder", reasons.get("docslink", ""))
@@ -307,8 +308,14 @@ class PackagingTests(unittest.TestCase):
         data.pop("exclude")
         data.pop("output")
         mp = write_manifest(self.work / "m4.json", data)
+        previous = os.getcwd()
+        os.chdir(self.work)
+        try:
+            expected = os.path.join(os.getcwd(), "rel.zip")  # the script reports the cwd as the OS gives it
+        finally:
+            os.chdir(previous)
         result = run(mp, "--out", "rel.zip", cwd=str(self.work))
-        self.assertEqual(json.loads(result.stdout)["zip"], os.path.join(os.path.realpath(self.work), "rel.zip"))
+        self.assertEqual(json.loads(result.stdout)["zip"], expected)
         result = run(mp, "--out", str(self.work / "noext"), "--max-total-mb", "0.000001")
         summary = json.loads(result.stdout)
         self.assertTrue(summary["zip"].endswith("noext.zip"))
