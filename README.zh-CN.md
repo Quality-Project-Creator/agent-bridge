@@ -1,48 +1,48 @@
 # Agent Bridge
 
-> 把智能体做过的事，打包成另一个智能体或人可以直接接手的交接包。
+> 一个压缩包，让下一个 AI 接着上一个 AI 干到一半的活。
 
 [English](README.md)
 
 ## 这是什么
 
-`agent-bridge` 是一个用于交接的智能体 skill。智能体先按 8 段式 Checkpoint 记录自己做了什么，并列出要一起带走的项目文件和文件夹；skill 自带的 Python 脚本把这份记录做成一个 zip：一份记录做了什么、现在到哪一步的 `HANDOFF.md`，加上要继续做的项目文件。
-
-它面向的是"会话结束了，工作还没结束"的时刻：下一个智能体要在没有对话记录的情况下接着做。
+agent-bridge 是给 AI 用的交接工具。AI 干完一段活、活还没干完的时候，它会把"做了什么、现在到哪一步、下一个要注意什么"写成一份说明，再把这份说明和项目文件打成一个压缩包。下一个 AI 打开这个包就能接着干，不用你再解释一遍。
 
 ## 为什么是压缩包
 
-没有交接包的时候，交接靠人手：把上下文从一个对话里复制出来，粘到下一个对话里，文件另外发。慢不说，还取决于粘贴的人知不知道哪些重要；漏掉的部分不会有人发现。一个 zip 把两半装在同一个文件里：做了什么，和文件本身。转发这个文件，对方下载下来接着做就行。
+没有它的时候，交接靠人手：把上一个对话里的重点复制出来，粘到下一个对话框里，文件再一个个发过去。慢，而且漏了什么没人知道——漏掉的那部分，下一个 AI 根本不知道自己没拿到。压缩包把两样东西装在同一个文件里：说明和文件。发一个文件就够了，对方下载下来接着做。
 
 ## 为什么是 skill
 
-各家 agent 应用都有自己的解法。在自家应用里，交接可以比任何文件都顺：上下文自己在智能体之间流转。
+各家 AI 应用都有自己的办法让 AI 之间传活，在自家应用里很省事，不用你自己搬东西。
 
-| 方案 | 做什么 |
+| 谁家的 | 它怎么做 |
 |---|---|
-| [TRAE Agent Team](https://docs.trae.cn/ide_agent-team)（2026 年 12 月） | 拥有全量上下文的团队助理协调产品、设计、研发、测试等智能体；子任务并行，靠消息传递和任务列表同步。 |
-| [DeepSeek Super-agent](https://github.com/deepseek-ai/dsh-superagent-prototype)（2026 年 10 月） | 一套架构探索和开源研究原型：常驻的 Router 分派任务，Worker 各自维护独立上下文。 |
-| [Claude Code agent teams](https://code.claude.com/docs/en/agent-teams) | 一个会话当负责人，队友各在自己的上下文窗口里干活，靠共享任务列表和直接发消息协调。实验功能。 |
-| [Codex subagents](https://developers.openai.com/codex/subagents) | ChatGPT 和 Codex 并行衍生专用智能体，把结果收进同一个回复里。 |
-| [Gemini CLI subagents](https://geminicli.com/docs/core/subagents) | 主会话按需雇"专家"，各自在独立的上下文窗口里执行，完成后回报。 |
-| [GitHub Agent HQ](https://github.blog/news-insights/product-news/welcome-home-agents)（2025 年 10 月） | GitHub 把 Anthropic、OpenAI、Google、Cognition、xAI 的智能体接到同一个平台上，在 GitHub、VS Code、移动端和 CLI 里用同一套界面管理。 |
+| [TRAE Agent Team](https://docs.trae.cn/ide_agent-team) | 在 TRAE 里组一个"AI 团队"：一个"总管"AI 记着全部情况，给产品、设计、开发、测试各个 AI 分活，它们同时干，互相发消息对齐进度。 |
+| [DeepSeek Super-agent](https://github.com/deepseek-ai/dsh-superagent-prototype) | DeepSeek 团队公开的一套做法和开源样例：一个常驻的"总管"接需求、派给各管一摊的 AI 去做，人不用来回传话。 |
+| [Claude Code agent teams](https://code.claude.com/docs/en/agent-teams) | 几个 Claude Code 窗口像一个团队：一个当组长派活，其他各自干活，靠一张共享的待办清单和互相发消息配合。还在试验阶段。 |
+| [Codex subagents](https://developers.openai.com/codex/subagents) | 任务大的时候，ChatGPT 和 Codex 同时派出几个专业 AI 分头做，最后把结果汇成一个回答。 |
+| [Gemini CLI subagents](https://geminicli.com/docs/core/subagents) | 主对话需要时叫来"专家"AI，各自在单独的对话里做事，做完把结论报回来。 |
+| [GitHub Agent HQ](https://github.blog/news-insights/product-news/welcome-home-agents) | GitHub 把 Anthropic、OpenAI、Google 等好几家的 AI 接到同一个平台，在 GitHub、VS Code、手机和命令行里用同一个界面管理。 |
 
 它们止步的地方：
 
-- 做得好不好，各家不一样。
-- 它们协调的都是自家产品里的智能体。连跨厂商的 Agent HQ，靠的也是把各家智能体请到同一个平台上来。没有一个能把做到一半的工作带出它开始的那个应用。
-- 不同的人用不同的 AI，团队协作时常常同时用着好几个。这听起来像边缘情况，直到它发生在自己身上：一个人在 A 应用里起了头，同事在 B 应用里接着做，两边没有共同的会话、上下文和任务列表，上面这些功能在边界上就全断了。
-- 剩下的办法，就是上一节说的手动复制粘贴。
+- 好不好用，各家差别很大。
+- 都只在自家应用里管用。GitHub Agent HQ 算是跨厂商的，但办法是把各家的 AI 请到 GitHub 这一个地方来。没有一家能把做到一半的活从 A 应用搬到 B 应用。
+- 听起来像少数情况，其实很常见：不同的人用不同的 AI，团队里常常同时用着好几个。你在一个应用里起了头，同事在另一个应用里接着做，两边的对话、记录、待办都不互通，上面这些功能在这条线上就全断了。
+- 剩下的办法，就是手动复制粘贴。
 
-skill 是已经渗透到各家智能体里的扩展方式：一个带 `SKILL.md` 的文件夹，任务需要时智能体自己加载。它是开放标准，现在由 Agentic AI Foundation 维护，已有 70 多个智能体平台接入。（[Anthropic，2026 年 10 月](https://www.anthropic.com/news/donating-agent-skills-to-the-agentic-ai-foundation)、[规范](https://agentskills.io/specification)）
+skill 是 AI 应用普遍支持的一种"说明书"：一个小文件夹，写清楚遇到这类任务该怎么做，AI 需要时自己打开照着做。它已经成了各家通用的格式，有 70 多个 AI 平台支持。（[Anthropic，2026 年 10 月](https://www.anthropic.com/news/donating-agent-skills-to-the-agentic-ai-foundation)、[规范](https://agentskills.io/specification)）
 
-所以把交接做成 skill，它就能跟着智能体走：两边是什么应用，包、脚本、文档都是同一套。转发 zip，对方下载下来接着做。agent-bridge 做成 skill，就是这个原因。
+所以把交接做成 skill，对方用哪家 AI 都行：包是同一个包，脚本是同一个脚本，说明也是同一套格式。转发压缩包，对方下载下来接着做。agent-bridge 做成 skill，就是这个原因。
 
 ## 工作流程
 
-1. **记录**：智能体写一份 JSON 清单：`checkpoint`（Goal；Constraints & Preferences；Completed Work；Current State；Blockers；Key Decisions；Pending User Asks；Critical Context & Relevant Files）和 `files`（路径，可带说明）。
-2. **打包**：`scripts/build_handoff.py` 校验清单并生成 zip，同时输出一份 JSON 摘要，说明哪些进了包、哪些没进。
-3. **交付**：智能体把 zip 发给用户，只附一句：包名。说明里不写别的：不写给接收方的使用说明，不写包里缺了什么或什么没验证（包自己会说明），除非用户问起，也不提制作过程。
+1. **记录**：AI 把经过写成八小段：目标、限制、已完成、现在到哪一步、卡在哪、做过什么决定、还有什么要你拍板、哪些文件和命令重要；再列出要带走的文件。
+2. **打包**：一个小脚本把这份记录做成压缩包：说明存成 `HANDOFF.md`，再加上文件。
+3. **交付**：AI 把压缩包发给你，只附一句文件名。
+
+下面这部分，写给想安装或者想看细节的人。
 
 ## 交接包长什么样
 

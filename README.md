@@ -1,48 +1,48 @@
 # Agent Bridge
 
-> Package what an agent did into a handoff zip that another agent or person can pick up.
+> One file that lets the next AI pick up where the last one stopped.
 
 [简体中文](README.zh-CN.md)
 
 ## What it is
 
-`agent-bridge` is an agent skill for handoffs. The agent records what it did as an eight-section Checkpoint, lists the project files and folders that belong with it, and a bundled Python script turns that record into one zip: a `HANDOFF.md` that records what was done and where things stand, and the project files to work on.
-
-It exists for the moment a session ends and the work does not: another agent has to continue without the conversation.
+agent-bridge is a handoff tool for AI. When an AI has finished a chunk of work and the job is not done, it writes down what it did, where things stand and what the next one needs to know, then packs that note together with the project files into a single zip. The next AI opens the zip and carries on, without you explaining anything again.
 
 ## Why a zip
 
-Without a package, a handoff is done by hand: someone copies the context out of one chat, pastes it into the next, and sends the files on the side. It is slow, it depends on the person to know what matters, and whatever is left out of the paste is lost without a trace. A zip carries both halves in one file, what was done and the files themselves. Forward the file; the other side downloads it and continues.
+Without it, a handoff is done by hand: copy the important parts out of one chat, paste them into the next chat, and send the files one by one. It is slow, and whatever gets left out of the paste is gone, because the next AI has no way of knowing what it was never told. A zip holds both halves in one file, the note and the files. You send one file; the other side downloads it and continues.
 
 ## Why a skill
 
-Agent apps have their own answers to this, and inside one app they can be smoother than any file: context moves between agents on its own.
+The big AI apps have their own ways of passing work between AIs, and inside one app they are convenient: you do not have to carry anything yourself.
 
-| Approach | What it does |
+| Feature | What it does |
 |---|---|
-| [TRAE Agent Team](https://docs.trae.cn/ide_agent-team) (Dec 2026) | A team assistant with the full context coordinates product, design, development and test agents; they work on subtasks in parallel and sync through messages and task lists. |
-| [DeepSeek Super-agent](https://github.com/deepseek-ai/dsh-superagent-prototype) (Oct 2026) | An architecture exploration with an open-source research prototype: a persistent Router dispatches tasks to Workers that each keep their own context. |
-| [Claude Code agent teams](https://code.claude.com/docs/en/agent-teams) | One session leads, teammates work in their own context windows, and a shared task list plus direct messaging keep them coordinated. Experimental. |
-| [Codex subagents](https://developers.openai.com/codex/subagents) | ChatGPT and Codex spawn specialized agents in parallel and collect their results in one response. |
-| [Gemini CLI subagents](https://geminicli.com/docs/core/subagents) | The main session hires specialists that run in their own context windows and report back. |
-| [GitHub Agent HQ](https://github.blog/news-insights/product-news/welcome-home-agents) (Oct 2025) | GitHub brings agents from Anthropic, OpenAI, Google, Cognition and xAI onto one platform, with one interface across GitHub, VS Code, mobile and the CLI. |
+| [TRAE Agent Team](https://docs.trae.cn/ide_agent-team) | Inside TRAE you put together a team of AIs: one "manager" AI keeps the whole picture and hands out work to product, design, development and test AIs, which work at the same time and message each other to stay aligned. |
+| [DeepSeek Super-agent](https://github.com/deepseek-ai/dsh-superagent-prototype) | A design and an open-source prototype published by the DeepSeek team: one always-on "manager" takes in requests and hands them to AIs that each mind their own piece, so people no longer have to pass messages along. |
+| [Claude Code agent teams](https://code.claude.com/docs/en/agent-teams) | Several Claude Code windows work as a team: one is the lead and assigns tasks, the others work on their own and coordinate through a shared to-do list and direct messages. Still experimental. |
+| [Codex subagents](https://developers.openai.com/codex/subagents) | When a task is big, ChatGPT and Codex send out several specialist AIs at once and collect their results into one answer. |
+| [Gemini CLI subagents](https://geminicli.com/docs/core/subagents) | The main chat calls in "expert" AIs when it needs them; each works in its own conversation and reports back when done. |
+| [GitHub Agent HQ](https://github.blog/news-insights/product-news/welcome-home-agents) | GitHub brings AIs from Anthropic, OpenAI, Google and others onto one platform, so they can be managed from the same screen in GitHub, VS Code, the phone and the command line. |
 
 Where they stop:
 
-- How well each one works differs from product to product.
-- Each coordinates agents inside its own product. Even Agent HQ, the cross-vendor answer, works by bringing the agents to one platform. None of them moves a half-finished piece of work out of the app it started in.
-- People use different AI apps, and teams often collaborate across several at once. It sounds like an edge case until it happens: one person starts the work in one app, a teammate continues in another, and there is no shared session, context or task list to carry it over. Every feature above stops at that boundary.
-- What is left is the copy-paste from the previous section.
+- How well each one works varies a lot from app to app.
+- Each only works inside its own app. GitHub Agent HQ does span several vendors, but by bringing their AIs to one place, GitHub. None of them can move a half-finished job out of the app it started in.
+- It sounds like an edge case, but it is common: people use different AIs, and a team often uses several at once. You start something in one app, a colleague continues in another, and the two do not share chats, notes or to-do lists. Every feature above stops working at that line.
+- What is left is the copy-paste.
 
-Skills are the extension mechanism that has spread across agent platforms: a folder with a `SKILL.md` that the agent loads when the task calls for it, now an open standard under the Agentic AI Foundation and integrated by more than 70 agent platforms. ([Anthropic, October 2026](https://www.anthropic.com/news/donating-agent-skills-to-the-agentic-ai-foundation), [specification](https://agentskills.io/specification))
+A skill is the kind of add-on that AI apps widely support: a small folder that tells the AI how to handle a certain kind of task, which the AI opens when it needs it. It has become a format every major vendor supports, with more than 70 AI platforms on board. ([Anthropic, October 2026](https://www.anthropic.com/news/donating-agent-skills-to-the-agentic-ai-foundation), [specification](https://agentskills.io/specification))
 
-A handoff built as a skill therefore travels with the agents: the same package, the same script and the same document whichever apps sit on the two sides. Forward the zip, the other side downloads it and continues. That is why agent-bridge is a skill.
+So a handoff built as a skill works whichever AI is on the other side: same package, same script, same note. Send the zip; they download it and continue. That is why agent-bridge is a skill.
 
 ## How it works
 
-1. **Record.** The agent writes one JSON manifest: `checkpoint` (Goal; Constraints & Preferences; Completed Work; Current State; Blockers; Key Decisions; Pending User Asks; Critical Context & Relevant Files) and `files` (paths, each with an optional note).
-2. **Build.** `scripts/build_handoff.py` validates the manifest and writes the zip. It prints a JSON summary of what went in and what did not.
-3. **Deliver.** The agent sends the zip with a one-line message naming the package. Everything else stays out of the message: no instructions for the receiver, no caveats about the contents (the package documents itself), and no build steps unless asked.
+1. **Record.** The AI writes down what happened in eight short parts: the goal, the limits, what is done, where things stand, what is blocked, the decisions made, what is still waiting on you, and the files and commands that matter. It also lists the files to include.
+2. **Build.** A small script turns that record into the zip: the note, saved as `HANDOFF.md`, plus the files.
+3. **Deliver.** The AI sends you the zip with one line: the file name.
+
+The rest of this page is for people who want to install it or look inside.
 
 ## What a package looks like
 
