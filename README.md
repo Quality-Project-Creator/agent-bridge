@@ -10,18 +10,33 @@
 
 It exists for the moment a session ends and the work does not: another agent has to continue without the conversation.
 
+## Why a zip
+
+Without a package, a handoff is done by hand: someone copies the context out of one chat, pastes it into the next, and sends the files on the side. It is slow, it depends on the person to know what matters, and whatever is left out of the paste is lost without a trace. A zip carries both halves in one file, what was done and the files themselves. Forward the file; the other side downloads it and continues.
+
 ## Why a skill
 
 Agent apps have their own answers to this, and inside one app they can be smoother than any file: context moves between agents on its own.
 
-- **TRAE Agent Team** (launched December 2026) is a multi-agent mode in which a team assistant holding the full context coordinates product, design, development and test agents; they work on subtasks in parallel and stay in sync through messages and task lists. ([docs](https://docs.trae.cn/ide_agent-team), [launch post](https://forum.trae.cn/t/topic/612674))
-- **DeepSeek Super-agent** (published by the DeepSeek Harness team on 31 October 2026) is an architecture exploration with an open-source research prototype: a persistent Router dispatches tasks to Workers that each keep their own context, so session management and context sync move from the person to the system. ([prototype](https://github.com/deepseek-ai/dsh-superagent-prototype), [report](https://3w.huanqiu.com/a/c36dc8/4TqWPXmdLEt))
+| Approach | What it does |
+|---|---|
+| [TRAE Agent Team](https://docs.trae.cn/ide_agent-team) (Dec 2026) | A team assistant with the full context coordinates product, design, development and test agents; they work on subtasks in parallel and sync through messages and task lists. |
+| [DeepSeek Super-agent](https://github.com/deepseek-ai/dsh-superagent-prototype) (Oct 2026) | An architecture exploration with an open-source research prototype: a persistent Router dispatches tasks to Workers that each keep their own context. |
+| [Claude Code agent teams](https://code.claude.com/docs/en/agent-teams) | One session leads, teammates work in their own context windows, and a shared task list plus direct messaging keep them coordinated. Experimental. |
+| [Codex subagents](https://developers.openai.com/codex/subagents) | ChatGPT and Codex spawn specialized agents in parallel and collect their results in one response. |
+| [Gemini CLI subagents](https://geminicli.com/docs/core/subagents) | The main session hires specialists that run in their own context windows and report back. |
+| [GitHub Agent HQ](https://github.blog/news-insights/product-news/welcome-home-agents) (Oct 2025) | GitHub brings agents from Anthropic, OpenAI, Google, Cognition and xAI onto one platform, with one interface across GitHub, VS Code, mobile and the CLI. |
 
-Two limits come with them. How well it works differs from product to product. And each one coordinates agents inside its own app: two different agent apps share no session, no context and no task list, so between them a handoff has nothing to travel on.
+Where they stop:
+
+- How well each one works differs from product to product.
+- Each coordinates agents inside its own product. Even Agent HQ, the cross-vendor answer, works by bringing the agents to one platform. None of them moves a half-finished piece of work out of the app it started in.
+- People use different AI apps, and teams often collaborate across several at once. It sounds like an edge case until it happens: one person starts the work in one app, a teammate continues in another, and there is no shared session, context or task list to carry it over. Every feature above stops at that boundary.
+- What is left is the copy-paste from the previous section.
 
 Skills are the extension mechanism that has spread across agent platforms: a folder with a `SKILL.md` that the agent loads when the task calls for it, now an open standard under the Agentic AI Foundation and integrated by more than 70 agent platforms. ([Anthropic, October 2026](https://www.anthropic.com/news/donating-agent-skills-to-the-agentic-ai-foundation), [specification](https://agentskills.io/specification))
 
-A handoff built as a skill therefore travels with the agents: the same package, the same script and the same document whichever apps sit on the two sides. That is why agent-bridge is a skill.
+A handoff built as a skill therefore travels with the agents: the same package, the same script and the same document whichever apps sit on the two sides. Forward the zip, the other side downloads it and continues. That is why agent-bridge is a skill.
 
 ## How it works
 
