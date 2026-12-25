@@ -57,13 +57,12 @@ checkout-retry-handoff/
 
 ## 安装
 
-需要 Python 3.8 及以上，不依赖第三方包。
+需要 Python 3.8 及以上，不依赖第三方包。从下面两个平台任选一个克隆，再把文件夹放进你的技能目录，命名为 `agent-bridge`。
 
-```bash
-git clone https://github.com/Quality-Project-Creator/agent-bridge.git
-```
-
-把文件夹复制到智能体的技能目录，命名为 `agent-bridge`。
+| 平台 | 仓库 | 克隆命令 |
+|---|---|---|
+| GitHub | [Quality-Project-Creator/agent-bridge](https://github.com/Quality-Project-Creator/agent-bridge) | `git clone https://github.com/Quality-Project-Creator/agent-bridge.git` |
+| Gitee | [Quality-Project-Creator/agent-bridge](https://gitee.com/Quality-Project-Creator/agent-bridge) | `git clone https://gitee.com/Quality-Project-Creator/agent-bridge.git` |
 
 ## 使用
 
