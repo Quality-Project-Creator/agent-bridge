@@ -28,8 +28,8 @@ import sys
 import time
 import zipfile
 from datetime import datetime
-from pathlib import Path, PurePosixPath
-from typing import Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
+from pathlib import Path
+from typing import Callable, Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 # The eight Checkpoint sections, in protocol order: (manifest key, heading).
 SECTIONS: Tuple[Tuple[str, str], ...] = (
@@ -101,10 +101,61 @@ SECRET_PATTERNS: Tuple[str, ...] = (
 )
 SECRET_EXCEPTIONS: Tuple[str, ...] = (".env.example", ".env.sample", ".env.template")
 
+# Already-compressed formats: deflating them again costs CPU and saves nothing.
+STORED_SUFFIXES: Tuple[str, ...] = (
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".webp",
+    ".avif",
+    ".heic",
+    ".heif",
+    ".jxl",
+    ".mp3",
+    ".m4a",
+    ".aac",
+    ".ogg",
+    ".opus",
+    ".flac",
+    ".mp4",
+    ".m4v",
+    ".mov",
+    ".mkv",
+    ".webm",
+    ".avi",
+    ".zip",
+    ".gz",
+    ".tgz",
+    ".bz2",
+    ".xz",
+    ".zst",
+    ".7z",
+    ".rar",
+    ".jar",
+    ".war",
+    ".whl",
+    ".apk",
+    ".ipa",
+    ".dmg",
+    ".iso",
+    ".pdf",
+    ".docx",
+    ".xlsx",
+    ".pptx",
+    ".odt",
+    ".ods",
+    ".odp",
+    ".epub",
+    ".woff",
+    ".woff2",
+)
+
 DEFAULT_MAX_FILE_MB = 50.0
 DEFAULT_MAX_TOTAL_MB = 200.0
 MB = 1024 * 1024
 COPY_CHUNK = 1024 * 1024
+SMALL_FILE_BYTES = 1 << 20  # at or below this, read the file whole and write it in one call
 ZIP64_LIMIT = 1 << 31
 
 FENCE_OPEN = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
@@ -121,6 +172,16 @@ class Entry(NamedTuple):
     note: str
     exclude: Optional[List[str]]
     path: Optional[Path] = None
+
+
+class Item(NamedTuple):
+    archive: str  # path inside the package
+    source: str
+    display: str
+    size: int
+    mtime: float
+    mode: int
+    entry: int  # index of the manifest entry it came from
 
 
 def human_size(size: int) -> str:
@@ -155,19 +216,36 @@ def archive_rel(path: Path, root: Path) -> str:
         return path.name
 
 
-def match_pattern(patterns: Sequence[str], name: str, rel: str) -> Optional[str]:
-    for pattern in patterns:
-        if fnmatch.fnmatchcase(name, pattern):
-            return pattern
-        if "/" in pattern and fnmatch.fnmatchcase(rel, pattern):
+def _join_globs(patterns: Sequence[str]) -> Optional[re.Pattern]:
+    return re.compile("|".join(fnmatch.translate(pattern) for pattern in patterns)) if patterns else None
+
+
+def compile_patterns(patterns: Sequence[str]) -> Tuple[Optional[re.Pattern], Optional[re.Pattern]]:
+    """One regex for names and one for relative paths, so a file costs two matches, not one per pattern."""
+    if not patterns:
+        return None, None
+    return _join_globs(patterns), _join_globs([pattern for pattern in patterns if "/" in pattern])
+
+
+def match_pattern(
+    matchers: Tuple[Optional[re.Pattern], Optional[re.Pattern]], patterns: Sequence[str], name: str, rel: str
+) -> Optional[str]:
+    name_re, path_re = matchers
+    if name_re is None or not (name_re.match(name) or (path_re is not None and path_re.match(rel))):
+        return None
+    for pattern in patterns:  # rare: a match happened, find which pattern to report
+        if fnmatch.fnmatchcase(name, pattern) or ("/" in pattern and fnmatch.fnmatchcase(rel, pattern)):
             return pattern
     return None
 
 
+DEFAULT_MATCHERS = compile_patterns(DEFAULT_EXCLUDE)
+SECRET_RE = _join_globs(SECRET_PATTERNS)
+SECRET_OK_RE = _join_globs(SECRET_EXCEPTIONS)
+
+
 def is_secret(name: str) -> bool:
-    if any(fnmatch.fnmatchcase(name, ok) for ok in SECRET_EXCEPTIONS):
-        return False
-    return any(fnmatch.fnmatchcase(name, pattern) for pattern in SECRET_PATTERNS)
+    return not SECRET_OK_RE.match(name) and SECRET_RE.match(name) is not None
 
 
 # --- manifest validation -----------------------------------------------------
@@ -343,7 +421,7 @@ def resolve_output(cli_out: Optional[str], manifest_out: Optional[str], manifest
     return out
 
 
-# --- collecting files --------------------------------------------------------
+# --- collecting and writing files ---------------------------------------------
 
 
 def zip_time(mtime: float) -> Tuple[int, int, int, int, int, int]:
@@ -365,12 +443,13 @@ class Package:
     ) -> None:
         self.root = root
         self.root_real = Path(os.path.realpath(root))  # symlink targets are compared against this
-        self.manifest_path = manifest_path
-        self.out_path = out_path
+        self.manifest_str = str(manifest_path)
+        self.out_str = str(out_path)
         self.max_file = max_file
         self.max_total = max_total
         self.allow_secrets = allow_secrets
-        self.items: List[Tuple[str, Path]] = []  # (path inside the package, source)
+        self.items: List[Item] = []
+        self.counts: List[int] = []  # packaged files per manifest entry
         self.owners: Dict[str, str] = {}
         self.folders: Set[str] = set()
         self.skipped: List[Tuple[str, str]] = []  # (source, reason)
@@ -382,113 +461,173 @@ class Package:
             return path.relative_to(self.root).as_posix()
         return path.as_posix()
 
-    def skip(self, path: Path, reason: str) -> None:
-        self.skipped.append((self.display(path), reason))
+    def skip(self, display: str, reason: str) -> None:
+        self.skipped.append((display, reason))
 
-    def exclude(self, pattern: str, path: Path) -> None:
-        self.excluded.setdefault(pattern, []).append(self.display(path))
+    def exclude(self, pattern: str, display: str) -> None:
+        self.excluded.setdefault(pattern, []).append(display)
 
-    def reserve(self, archive: str, source: Path) -> Optional[str]:
+    def reserve(self, archive: str, display: str) -> Optional[str]:
         if archive in self.owners:
             return f"already packaged from {self.owners[archive]}"
         if archive in self.folders:
             return "a folder with this path is already in the package"
-        parents = [parent.as_posix() for parent in PurePosixPath(archive).parents]
-        for parent in parents:
-            if parent in self.owners:
-                return f"conflicts with the file packaged from {self.owners[parent]}"
-        self.owners[archive] = self.display(source)
-        self.folders.update(parents)
+        cut = archive.rfind("/")
+        while cut > 0:
+            if archive[:cut] in self.owners:
+                return f"conflicts with the file packaged from {self.owners[archive[:cut]]}"
+            cut = archive.rfind("/", 0, cut)
+        self.owners[archive] = display
+        cut = archive.rfind("/")
+        while cut > 0:
+            self.folders.add(archive[:cut])
+            cut = archive.rfind("/", 0, cut)
         return None
 
-    def add_file(self, source: Path, archive: str) -> bool:
+    def add_file(self, source: str, display: str, archive: str, entry: int) -> bool:
         # The manifest ships as handoff.json; the zip cannot contain itself.
-        if source == self.manifest_path or source == self.out_path:
+        if source == self.manifest_str or source == self.out_str:
             return False
-        if not self.allow_secrets and is_secret(source.name):
-            self.skip(source, "looks like a secret (use --allow-secrets or include_secrets to package it)")
+        if not self.allow_secrets and is_secret(os.path.basename(source)):
+            self.skip(display, "looks like a secret (use --allow-secrets or include_secrets to package it)")
             return False
         try:
             info = os.stat(source)
-            if not stat.S_ISREG(info.st_mode):
-                self.skip(source, "not a regular file")
-                return False
-            if info.st_size > self.max_file:
-                self.skip(source, f"larger than max_file_mb ({human_size(self.max_file)})")
-                return False
-            if self.total + info.st_size > self.max_total:
-                self.skip(source, f"would exceed max_total_mb ({human_size(self.max_total)})")
-                return False
-            with open(source, "rb"):
-                pass
         except OSError as exc:
-            self.skip(source, f"cannot read: {exc.strerror or exc}")
+            self.skip(display, f"cannot read: {exc.strerror or exc}")
             return False
-        conflict = self.reserve(archive, source)
+        if not stat.S_ISREG(info.st_mode):
+            self.skip(display, "not a regular file")
+            return False
+        if info.st_size > self.max_file:
+            self.skip(display, f"larger than max_file_mb ({human_size(self.max_file)})")
+            return False
+        if self.total + info.st_size > self.max_total:
+            self.skip(display, f"would exceed max_total_mb ({human_size(self.max_total)})")
+            return False
+        conflict = self.reserve(archive, display)
         if conflict:
-            self.skip(source, conflict)
+            self.skip(display, conflict)
             return False
-        self.items.append((archive, source))
+        self.items.append(Item(archive, source, display, info.st_size, info.st_mtime, stat.S_IMODE(info.st_mode), entry))
+        self.counts[entry] += 1
         self.total += info.st_size
         return True
 
-    def add_path(self, path: Path, archive: str) -> bool:
-        if os.path.islink(path):
-            target = Path(os.path.realpath(path))
-            if not target.exists():
-                self.skip(path, "broken symlink")
+    def add_path(self, source: str, display: str, archive: str, entry: int) -> bool:
+        if os.path.islink(source):
+            target = os.path.realpath(source)
+            if not os.path.exists(target):
+                self.skip(display, "broken symlink")
                 return False
-            if not is_inside(target, self.root_real):
-                self.skip(path, "symlink target is outside project_root")
+            if not is_inside(Path(target), self.root_real):
+                self.skip(display, "symlink target is outside project_root")
                 return False
-        return self.add_file(path, archive)
+        return self.add_file(source, display, archive, entry)
 
-    def add_entry(self, entry: Entry) -> int:
-        """Add one listed file or folder; return how many files were packaged."""
-        path = entry.path
-        assert path is not None
+    def add_entry(self, entry: Entry, index: int) -> None:
+        """Collect one listed file or folder."""
+        path = str(entry.path)
+        if os.path.islink(path) and os.path.isdir(path):
+            self.skip(self.display(entry.path), "symlinked folder is not followed")
+            return
+        base = archive_rel(entry.path, self.root)
+        if not os.path.isdir(path):
+            self.add_path(path, self.display(entry.path), base, index)
+            return
         patterns = DEFAULT_EXCLUDE if entry.exclude is None else entry.exclude
-        if os.path.islink(path) and path.is_dir():
-            self.skip(path, "symlinked folder is not followed")
-            return 0
-        base = archive_rel(path, self.root)
-        if not path.is_dir():
-            return int(self.add_path(path, base))
-        before = len(self.items)
+        matchers = DEFAULT_MATCHERS if entry.exclude is None else compile_patterns(patterns)
 
         def on_error(exc: OSError) -> None:
             if exc.filename:
-                self.skip(Path(exc.filename), f"cannot read folder: {exc.strerror or exc}")
+                self.skip(self.display(Path(exc.filename)), f"cannot read folder: {exc.strerror or exc}")
 
         for dirpath, dirnames, filenames in os.walk(path, onerror=on_error):
-            here = Path(dirpath)
+            rel_dir = os.path.relpath(dirpath, path)
+            prefix = "" if rel_dir == "." else rel_dir.replace(os.sep, "/") + "/"
+            shown_dir = self.display(Path(dirpath))
+            shown_prefix = "" if shown_dir == "." else shown_dir + "/"
             if not dirnames and not filenames:
-                self.skip(here, "empty folder")
+                self.skip(shown_dir, "empty folder")
                 continue
             kept: List[str] = []
             for name in dirnames:
-                full = here / name
-                pattern = match_pattern(patterns, name, full.relative_to(path).as_posix())
+                shown = shown_prefix + name
+                pattern = match_pattern(matchers, patterns, name, prefix + name)
                 if pattern:
-                    self.exclude(pattern, full)
-                elif os.path.islink(full):
-                    self.skip(full, "symlinked folder is not followed")
+                    self.exclude(pattern, shown)
+                elif os.path.islink(os.path.join(dirpath, name)):
+                    self.skip(shown, "symlinked folder is not followed")
                 else:
                     kept.append(name)
             dirnames[:] = kept
             for name in sorted(filenames):
-                full = here / name
-                rel = full.relative_to(path).as_posix()
-                pattern = match_pattern(patterns, name, rel)
+                shown = shown_prefix + name
+                rel = prefix + name
+                pattern = match_pattern(matchers, patterns, name, rel)
                 if pattern:
-                    self.exclude(pattern, full)
+                    self.exclude(pattern, shown)
                     continue
-                archive = rel if base in ("", ".") else f"{base}/{rel}"
-                self.add_path(full, archive)
-        return len(self.items) - before
+                self.add_path(os.path.join(dirpath, name), shown, rel if base in ("", ".") else f"{base}/{rel}", index)
+
+    def drop(self, item: Item, reason: str) -> None:
+        """Leave out a file that turned out to be unreadable while writing."""
+        self.skip(item.display, reason)
+        self.items.remove(item)
+        self.counts[item.entry] -= 1
+        self.total -= item.size
+
+    def copy_into(self, archive: zipfile.ZipFile, top: str, item: Item) -> None:
+        info = zipfile.ZipInfo(f"{top}/project/{item.archive}", date_time=zip_time(item.mtime))
+        info.create_system = 3 if os.name == "posix" else 0
+        info.external_attr = item.mode << 16
+        info.file_size = item.size
+        info.compress_type = (
+            zipfile.ZIP_STORED if item.archive.lower().endswith(STORED_SUFFIXES) else zipfile.ZIP_DEFLATED
+        )
+        try:
+            source = open(item.source, "rb")
+        except OSError as exc:
+            self.drop(item, f"cannot read: {exc.strerror or exc}")
+            return
+        with source:
+            if item.size <= SMALL_FILE_BYTES:
+                try:
+                    data = source.read()
+                except OSError as exc:
+                    self.drop(item, f"cannot read: {exc.strerror or exc}")
+                    return
+                archive.writestr(info, data)
+            else:
+                with archive.open(info, "w", force_zip64=item.size >= ZIP64_LIMIT) as target:
+                    shutil.copyfileobj(source, target, COPY_CHUNK)
+
+    def write(self, out_path: Path, top: str, manifest_text: str, make_doc: Callable[[], str]) -> None:
+        """Copy every collected file into the zip, then add the document."""
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        partial = out_path.with_name(out_path.name + ".partial")
+        now = time.localtime()[:6]
+        try:
+            with zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED) as archive:
+                for item in list(self.items):
+                    self.copy_into(archive, top, item)
+                for name, text in (("HANDOFF.md", make_doc()), ("handoff.json", manifest_text)):
+                    info = zipfile.ZipInfo(f"{top}/{name}", date_time=now)
+                    info.compress_type = zipfile.ZIP_DEFLATED
+                    info.create_system = 3 if os.name == "posix" else 0
+                    info.external_attr = 0o644 << 16
+                    archive.writestr(info, text.encode("utf-8"))
+            with zipfile.ZipFile(partial) as archive:
+                broken = archive.testzip()
+                if broken:
+                    raise OSError(f"the written zip failed verification at {broken}")
+            os.replace(partial, out_path)
+        finally:
+            if partial.exists():
+                partial.unlink()
 
 
-# --- rendering and writing ---------------------------------------------------
+# --- rendering ----------------------------------------------------------------
 
 
 def code_span(text: str) -> str:
@@ -572,39 +711,6 @@ def render_doc(
     return "\n".join(lines).rstrip() + "\n"
 
 
-def write_zip(out_path: Path, top: str, items: Sequence[Tuple[str, Path]], doc: str, manifest_text: str) -> None:
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    partial = out_path.with_name(out_path.name + ".partial")
-    now = time.localtime()[:6]
-    try:
-        with zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED) as archive:
-            for name, text in (("HANDOFF.md", doc), ("handoff.json", manifest_text)):
-                info = zipfile.ZipInfo(f"{top}/{name}", date_time=now)
-                info.compress_type = zipfile.ZIP_DEFLATED
-                info.create_system = 3 if os.name == "posix" else 0
-                info.external_attr = 0o644 << 16
-                archive.writestr(info, text.encode("utf-8"))
-            for arcname, source in items:
-                info_stat = os.stat(source)
-                info = zipfile.ZipInfo(f"{top}/project/{arcname}", date_time=zip_time(info_stat.st_mtime))
-                info.compress_type = zipfile.ZIP_DEFLATED
-                info.create_system = 3 if os.name == "posix" else 0
-                info.external_attr = (stat.S_IMODE(info_stat.st_mode) & 0xFFFF) << 16
-                info.file_size = info_stat.st_size
-                with open(source, "rb") as src, archive.open(
-                    info, "w", force_zip64=info_stat.st_size >= ZIP64_LIMIT
-                ) as dst:
-                    shutil.copyfileobj(src, dst, COPY_CHUNK)
-        with zipfile.ZipFile(partial) as archive:
-            broken = archive.testzip()
-            if broken:
-                raise OSError(f"the written zip failed verification at {broken}")
-        os.replace(partial, out_path)
-    finally:
-        if partial.exists():
-            partial.unlink()
-
-
 def build(args: argparse.Namespace) -> dict:
     manifest_path = Path(os.path.abspath(Path(args.manifest).expanduser()))
     if not manifest_path.is_file():
@@ -625,48 +731,50 @@ def build(args: argparse.Namespace) -> dict:
     top = out_path.stem or "handoff"
 
     package = Package(root, manifest_path, out_path, max_file, max_total, allow_secrets)
-    rows: List[dict] = []
-    for entry in entries:
-        count = package.add_entry(entry)
+    sources: List[Tuple[str, str, str]] = []  # per entry: (source, path in package, note)
+    for index, entry in enumerate(entries):
+        package.counts.append(0)
         label = archive_rel(entry.path, root)
         if label == ".":
             archive = "project/"
         else:
             archive = "project/" + label + ("/" if entry.path.is_dir() else "")
-        rows.append(
-            {
-                "source": package.display(entry.path),
-                "archive": archive,
-                "files": count,
-                "note": entry.note,
-            }
-        )
+        sources.append((package.display(entry.path), archive, entry.note))
+        package.add_entry(entry, index)
 
-    meta = [f"Generated {datetime.now().astimezone().strftime('%Y-%m-%d %H:%M %z')}"]
-    if created_at:
-        meta.insert(0, f"Authored {created_at}")
-    if agent:
-        meta.append(f"Agent: {agent}")
-    meta.append(f"{len(package.items)} file(s), {human_size(package.total)}")
-    omitted = len(package.skipped) + sum(len(paths) for paths in package.excluded.values())
-    if omitted:
-        meta.append(f"{omitted} item(s) not included")
+    def rows() -> List[dict]:
+        return [
+            {"source": source, "archive": archive, "files": package.counts[index], "note": note}
+            for index, (source, archive, note) in enumerate(sources)
+        ]
+
+    def make_doc() -> str:
+        meta = [f"Generated {datetime.now().astimezone().strftime('%Y-%m-%d %H:%M %z')}"]
+        if created_at:
+            meta.insert(0, f"Authored {created_at}")
+        if agent:
+            meta.append(f"Agent: {agent}")
+        meta.append(f"{len(package.items)} file(s), {human_size(package.total)}")
+        omitted = len(package.skipped) + sum(len(paths) for paths in package.excluded.values())
+        if omitted:
+            meta.append(f"{omitted} item(s) not included")
+        return render_doc(
+            title,
+            " · ".join(meta),
+            sections,
+            [row for row in rows() if row["files"]],
+            package.skipped,
+            package.excluded,
+        )
 
     warnings: List[str] = []
     for key, heading in SECTIONS:
         if key not in sections:
             warnings.append(f'checkpoint section "{heading}" is missing; written as (none)')
+    if not args.dry_run:
+        package.write(out_path, top, manifest_text, make_doc)
     if not package.items:
         warnings.append("no project files were packaged")
-
-    doc = render_doc(
-        title,
-        " · ".join(meta),
-        sections,
-        [row for row in rows if row["files"]],
-        package.skipped,
-        package.excluded,
-    )
 
     summary = {
         "ok": True,
@@ -675,7 +783,7 @@ def build(args: argparse.Namespace) -> dict:
         "doc": f"{top}/HANDOFF.md",
         "files": len(package.items),
         "bytes": package.total,
-        "entries": rows,
+        "entries": rows(),
         "skipped": [{"source": source, "reason": reason} for source, reason in package.skipped],
         "excluded": [
             {
@@ -689,7 +797,6 @@ def build(args: argparse.Namespace) -> dict:
         "warnings": warnings,
     }
     if not args.dry_run:
-        write_zip(out_path, top, package.items, doc, manifest_text)
         summary["zip"] = str(out_path)
         summary["zip_bytes"] = out_path.stat().st_size
     return summary

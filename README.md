@@ -2,6 +2,8 @@
 
 > One file that lets the next AI pick up where the last one stopped.
 
+**Version 0.8.0** · 2026-12-25
+
 [简体中文](README.zh-CN.md)
 
 ## What it is
@@ -121,6 +123,7 @@ python3 scripts/build_handoff.py MANIFEST [--out ZIP] [--dry-run]
 - Exit code 0 on success, 2 for a manifest problem (unknown key, missing path, wrong type), 1 for an environment problem.
 - `--dry-run` reports what would be packaged without writing anything.
 - The written zip is re-opened and verified before it replaces the previous file.
+- Files that are already compressed (images, video, archives, PDFs, Office documents) are stored as they are; compressing them again would cost time and save nothing.
 
 ## Defaults that keep packages safe
 
@@ -140,10 +143,15 @@ agent-bridge/
 ├── LICENSE
 ├── scripts/
 │   └── build_handoff.py
-└── references/
-    ├── checkpoint-format.md
-    ├── handoff.example.json
-    └── handoff.schema.json
+├── references/
+│   ├── checkpoint-format.md
+│   ├── handoff.example.json
+│   └── handoff.schema.json
+├── tests/
+│   └── test_packaging.py
+└── .github/
+    └── workflows/
+        └── ci.yml
 ```
 
 

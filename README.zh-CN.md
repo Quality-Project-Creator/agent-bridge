@@ -2,6 +2,8 @@
 
 > 一个压缩包，让下一个 AI 接着上一个 AI 干到一半的活。
 
+**版本：0.8.0** · 2026-12-25
+
 [English](README.md)
 
 ## 这是什么
@@ -121,6 +123,7 @@ python3 scripts/build_handoff.py MANIFEST [--out ZIP] [--dry-run]
 - 退出码：0 成功；2 清单有问题（未知字段、路径不存在、类型不对）；1 环境问题。
 - `--dry-run` 只报告将要打包的内容，不写文件。
 - zip 写完后会重新打开校验，通过后才替换旧文件。
+- 已经压缩过的文件（图片、视频、压缩包、PDF、Office 文档）原样存入，不再重复压缩：再压一遍只会多花时间，省不下体积。
 
 ## 默认的安全规则
 
@@ -140,10 +143,15 @@ agent-bridge/
 ├── LICENSE
 ├── scripts/
 │   └── build_handoff.py
-└── references/
-    ├── checkpoint-format.md
-    ├── handoff.example.json
+├── references/
+│   ├── checkpoint-format.md
+│   ├── handoff.example.json
     └── handoff.schema.json
+├── tests/
+│   └── test_packaging.py
+└── .github/
+    └── workflows/
+        └── ci.yml
 ```
 
 
